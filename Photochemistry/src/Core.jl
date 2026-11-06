@@ -1508,9 +1508,7 @@ and bottom of the atmosphere.
 function binary_dcoeff_inCO2(sp, T)
     #=
     Calculate the bindary diffusion coefficient for species sp, b = AT^s.
-
-    Currently, this is set up to only work for diffusion through CO2 since that's the Mars atm.
-    Could be extended to be for any gas, but that will require some work.
+    Assumes diffusion through CO2. Per Banks & Kockarts, aeronomy part B.
     =#
     
     A = diffparams(sp)[1] .* 1e17 # Empirical parameter (determined it by experiment)
@@ -1765,6 +1763,29 @@ function Dcoef_neutrals(z, sp::Symbol, b, atmdict::Dict{Symbol, Vector{Array{fty
     end
 end
 
+function hard_sphere_dcoeff(sp, atmdict, T_col, ihoriz::Int64; globvars...)
+    #=
+    Hard sphere approximation for sp. Assumes an effective interaction radius of 
+    3e-8 cm (3 nm). TODO: Adjust to account for different effective interaction radii
+
+    Inputs:
+        sp: symbol; species for which to compute it
+        atmdict: atmospheric state dictionary; conditions for which to compute it.
+        T_col: correct temperature array for this species, for vertical column ihoriz
+        ihoriz: vertical column index
+    Outputs:
+        Diffusion coefficient using hard sphere approximation from Banks & Kockarts 
+        equation 15.29 (units cm^2/s), for vertical column ihoriz
+    =#
+    GV = values(globvars)
+    required = [:all_species, :molmass, :n_alt_index, :n_horiz]
+    check_requirements(keys(GV), required)
+
+    m_sp = GV.molmass[sp] # get mass of this species in amu
+    M =  meanmass(atmdict, ihoriz; globvars...)
+    return 1.52e18 .* sqrt.(1 ./ M .+ 1 ./ m_sp) .* (T_col .^ 0.5) ./ n_tot(atmdict, ihoriz; GV.all_species, GV.n_alt_index) 
+end
+
 function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{ftype_ncur}}}; globvars...)
     #=
     Calculates the molecular diffusion coefficient for an atmospheric layer.
@@ -1790,7 +1811,7 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
 
     GV = values(globvars)
     required = [
-        :all_species, :molmass, :neutral_species, :n_alt_index, :polarizability,
+        :all_species, :ion_species, :molmass, :neutral_species, :n_alt_index, :polarizability,
         :q, :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :n_horiz
     ]
     check_requirements(keys(GV), required)
@@ -1806,7 +1827,11 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
             # Calculate as if it was a neutral - not using function above because this is faster than going into 
             # the function and using an if/else block since we know we'll always have vectors in this case.
             # This equation is: D = b/n
-            D_arr[ihoriz] .= (binary_dcoeff_inCO2(sp, T_col)) ./ n_tot(atmdict, ihoriz; GV.all_species, GV.n_alt_index)
+            if ~(sp in [:H, :D, :HD, :H2, :Hpl, :Dpl, :H2pl, :HDpl]) # For light molecules, use existing diffusion coefficient equation 
+                D_arr[ihoriz] .= (binary_dcoeff_inCO2(sp, T_col)) ./ n_tot(atmdict, ihoriz; GV.all_species, GV.n_alt_index)
+            else # For species heavier than 3 amu, compute using hard sphere approximation
+                D_arr[ihoriz] .= hard_sphere_dcoeff(sp, atmdict, T_col, ihoriz; globvars...)
+            end
         else
             D_arr[ihoriz] .= 0 
         end
@@ -1819,7 +1844,6 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                 species_density = zeros(size(T_col))
                 sum_nu_in      = zeros(size(T_col))
 
-                # mi = GV.molmass[sp] .* mH
                 # create the sum of nu_in. Note that this depends on density, but we only have density for the real layers,
                 # so we have to assume the density at the boundary layers is the same as at the real layers.
                 for n in GV.neutral_species
@@ -1846,8 +1870,24 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                     ) .* species_density
                 end
 
-                # Finally set D_ambipolar = kB * T / (m_sp * sum_nu_in)
-                D_arr[ihoriz] .= (kB .* T_col) ./ (GV.molmass[sp] .* mH .* sum_nu_in)
+                # Coulomb interactions (ion-ion collisions):
+                sum_nu_ii = zeros(size(T_col)) # initialize a blank array that will hold the collision frequencies
+
+                # this loop will run through all the ions we care about in the current simulation test
+                for j in GV.ion_species
+                    if j == sp # make sure we only compute for the species we care about
+                        continue # only skips the code below when j==sp. otherwise, the code in this loop is ran
+                    end
+
+                    # compute the ion collision frequency with this other ion.
+                    # this formula comes from Liu et al. 2026 equation A6
+                    nu_ij = 1.27 .* (sqrt(reduced_mass(GV.molmass[sp], GV.molmass[j])) ./ GV.molmass[sp]) .* (atmdict[j][ihoriz] ./ (T_col) .^ (1.5)) 
+                    sum_nu_ii .+= nu_ij 
+                end
+
+                # plug the nu sums into the diffusion coefficient formula
+                # To remove coulomb interaction (if needed), just delete sum_nu_ii.
+                D_arr[ihoriz] .= (kB .* T_col) ./ (GV.molmass[sp] .* mH .* (sum_nu_ii .+ sum_nu_in))
             end
         end
 
