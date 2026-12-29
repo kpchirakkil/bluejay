@@ -248,6 +248,8 @@ const horiz_transport_cyclic = false
 # boundary condition modifiers.
 # Optional keys:
 #   Texo_override (numeric K) overrides Texo_key for that column
+#     Venus columns with SZA <= 90 only change temperature if Texo_override is set. Without it they use the 
+#     Fox & Sung (2001) profile (287.5 K at 250 km), whatever Texo_key says.
 #   CO2_lowerbdy_vmr sets a per-column lower boundary CO2 mixing ratio
 # Available Texo_key options (from Texo_opts in MODEL_SETUP.jl):
 #   Mars: "min-P2", "mean-P2", "max-P2", "min-P3", "mean-P3", "max-P3"

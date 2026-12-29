@@ -296,7 +296,8 @@ else
         Ti_arr_temp[ihoriz, :] .= T_col_dict["ions"]
         Te_arr_temp[ihoriz, :] .= T_col_dict["electrons"]
 
-        # Nightside scaling: keep dayside as-is (use file profile), scale down nightside upper-atmosphere
+        # T_Venus always returns the Fox & Sung (2001) profile and ignores the requested exobase temperature,
+        # so it is applied here. Nightside: scale the whole profile. Dayside: stretch it, only if Texo_override is set.
         if planet == "Venus" && scenario["SZA"] > 90
             # Scale temperatures above 90 km so the exobase matches the requested Texo_col
             upper_idxs = findall(z -> z >= 90e5, alt)
@@ -306,6 +307,15 @@ else
                 Ti_arr_temp[ihoriz, upper_idxs] .*= scale_factor
                 Te_arr_temp[ihoriz, upper_idxs] .*= scale_factor
             end
+        elseif planet == "Venus" && haskey(scenario, "Texo_override")
+            # Stretch the neutral profile so the top matches Texo_col while the lower boundary keeps its file value.
+            # Ti and Te are multiplied by the same altitude-dependent factor, which preserves Ti/Tn and Te/Tn.
+            Tn_file = Tn_arr_temp[ihoriz, :]
+            Tn_base, Tn_top = Tn_file[1], Tn_file[end]
+            stretch_factor = (Tn_base .+ (Tn_file .- Tn_base) .* (Texo_col - Tn_base) / (Tn_top - Tn_base)) ./ Tn_file
+            Tn_arr_temp[ihoriz, :] .*= stretch_factor
+            Ti_arr_temp[ihoriz, :] .*= stretch_factor
+            Te_arr_temp[ihoriz, :] .*= stretch_factor
         end
     end
 
