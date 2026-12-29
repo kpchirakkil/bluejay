@@ -1899,7 +1899,7 @@ try
                                  horiz_transport_rate_neutral, horiz_transport_rate_ion,
                                  enable_horiz_transport, horiz_transport_cyclic, transportnet_vert, transportnet_horiz,
                                  Tn=Tn_arr, Ti=Ti_arr, Te=Te_arr, Tp=Tplasma_arr, Tprof_for_diffusion, transport_species, opt="",
-                                 upper_lower_bdy_i, use_ambipolar, use_molec_diff, zmax)
+                                 upper_lower_bdy_i, use_ambipolar, use_molec_diff, use_hardsphere_approx, zmax)
 catch y
     XLSX.writetable(xlsx_parameter_log, param_df_dict...)
     write_to_log(logfile, "Terminated before completion at $(format_sec_or_min(time()-ti))", mode="a")
@@ -1957,7 +1957,7 @@ if problem_type == "SS"
                                  speciesbclist_vert, enable_horiz_transport, horiz_transport_cyclic,
                                  horiz_transport_rate_neutral, horiz_transport_rate_ion, Tn=Tn_arr, Ti=Ti_arr,
                                  Te=Te_arr, Tp=Tplasma_arr, Tprof_for_Hs, Tprof_for_diffusion,
-                                 transport_species, upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, zmax)
+                                 transport_species, upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, use_hardsphere_approx, zmax)
     end
 elseif problem_type == "ODE"
 
@@ -2009,7 +2009,7 @@ elseif problem_type == "ODE"
                                          speciesbclist_vert, enable_horiz_transport, horiz_transport_cyclic,
                                          horiz_transport_rate_neutral, horiz_transport_rate_ion, Tn=Tn_arr, Ti=Ti_arr,
                                          Te=Te_arr, Tp=Tplasma_arr, Tprof_for_Hs, Tprof_for_diffusion,
-                                         transport_species, upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, zmax)
+                                         transport_species, upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, use_hardsphere_approx, zmax)
             end
 
         end
@@ -2053,7 +2053,7 @@ elseif problem_type == "Gear"
                                  horiz_transport_rate_neutral, horiz_transport_rate_ion,
                                  Tn=Tn_arr, Ti=Ti_arr, Te=Te_arr, Tp=Tplasma_arr,
                                  Tprof_for_Hs, Tprof_for_diffusion, transport_species,
-                                 upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, zmax)
+                                 upper_lower_bdy_i, upper_lower_bdy, use_ambipolar, use_molec_diff, use_hardsphere_approx, zmax)
     end
 
 else

@@ -266,7 +266,7 @@ function n_tot(atmdict::Dict{Symbol, Vector{Array{ftype_ncur}}}, ihoriz::Int64; 
     return vec(sum(ndensities, dims=1))
 end
 
-function optical_depth(atmdict; globvars...)
+function optical_depth(atmdict; nlambda=2000, globvars...)
     #=
     Given the current state (atmdict), this populates solarabs, a 1D array of 1D arrays of 1D arrays 
     with dimensions (n_horiz, n_alt, n_lambda), where each element is a wavelength-dependent optical depth.
@@ -278,8 +278,6 @@ function optical_depth(atmdict; globvars...)
     GV = values(globvars)
     required = [:num_layers, :Jratelist, :absorber, :crosssection, :dz, :n_horiz]
     check_requirements(keys(GV), required)
-
-    nlambda = 2000
 
     # Initialize the solar absorption array for all wavelengths and horizontal columns.
     solarabs = [[zeros(Float64, nlambda) for ialt in 1:GV.num_layers] for ihoriz in 1:GV.n_horiz]
@@ -1060,7 +1058,7 @@ function update_Jrates!(n_cur_densities::Dict{Symbol, Vector{Array{ftype_ncur}}}
     check_requirements(keys(GV), required)
 
     # Calculate optical depth (now 2-D)
-    solarabs = optical_depth(n_cur_densities; globvars...)
+    solarabs = optical_depth(n_cur_densities; nlambda=nlambda, globvars...)
     # solarabs now records the total optical depth of the atmosphere at each wavelength and altitude
 
     # Determine whether solar flux is provided per column.  If a single array is
@@ -1812,7 +1810,7 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
     GV = values(globvars)
     required = [
         :all_species, :ion_species, :molmass, :neutral_species, :n_alt_index, :polarizability,
-        :q, :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :n_horiz
+        :q, :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :n_horiz
     ]
     check_requirements(keys(GV), required)
 
@@ -1827,9 +1825,11 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
             # Calculate as if it was a neutral - not using function above because this is faster than going into 
             # the function and using an if/else block since we know we'll always have vectors in this case.
             # This equation is: D = b/n
-            if ~(sp in [:H, :D, :HD, :H2, :Hpl, :Dpl, :H2pl, :HDpl]) # For light molecules, use existing diffusion coefficient equation 
-                D_arr[ihoriz] .= (binary_dcoeff_inCO2(sp, T_col)) ./ n_tot(atmdict, ihoriz; GV.all_species, GV.n_alt_index)
-            else # For species heavier than 3 amu, compute using hard sphere approximation
+            D_arr[ihoriz] .= (binary_dcoeff_inCO2(sp, T_col)) ./ n_tot(atmdict, ihoriz; GV.all_species, GV.n_alt_index)
+
+            # For species heavier than 3 amu, optionally overwrite with the hard sphere approximation.
+            # Light species always use the binary diffusion coefficient above.
+            if GV.use_hardsphere_approx == true && ~(sp in [:H, :D, :HD, :H2, :Hpl, :Dpl, :H2pl, :HDpl])
                 D_arr[ihoriz] .= hard_sphere_dcoeff(sp, atmdict, T_col, ihoriz; globvars...)
             end
         else
@@ -1844,6 +1844,7 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                 species_density = zeros(size(T_col))
                 sum_nu_in      = zeros(size(T_col))
 
+                # Ion-neutral interactions --------------------------
                 # create the sum of nu_in. Note that this depends on density, but we only have density for the real layers,
                 # so we have to assume the density at the boundary layers is the same as at the real layers.
                 for n in GV.neutral_species
@@ -1870,22 +1871,20 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                     ) .* species_density
                 end
 
-                # Coulomb interactions (ion-ion collisions):
+                # Ion-ion interactions (Coulomb collisions) --------------------------
                 sum_nu_ii = zeros(size(T_col)) # initialize a blank array that will hold the collision frequencies
 
                 # this loop will run through all the ions we care about in the current simulation test
                 for j in GV.ion_species
-                    if j == sp # make sure we only compute for the species we care about
-                        continue # only skips the code below when j==sp. otherwise, the code in this loop is ran
+                    if j == sp # ignore collisions with other molecules of same type
+                        continue
                     end
 
-                    # compute the ion collision frequency with this other ion.
-                    # this formula comes from Liu et al. 2026 equation A6
+                    # compute the ion collision frequency; equation from Liu et al. 2026 equation A6
                     nu_ij = 1.27 .* (sqrt(reduced_mass(GV.molmass[sp], GV.molmass[j])) ./ GV.molmass[sp]) .* (atmdict[j][ihoriz] ./ (T_col) .^ (1.5)) 
                     sum_nu_ii .+= nu_ij 
                 end
 
-                # plug the nu sums into the diffusion coefficient formula
                 # To remove coulomb interaction (if needed), just delete sum_nu_ii.
                 D_arr[ihoriz] .= (kB .* T_col) ./ (GV.molmass[sp] .* mH .* (sum_nu_ii .+ sum_nu_in))
             end
@@ -2261,7 +2260,7 @@ function update_diffusion_and_scaleH(
     required = [
         :all_species, :alt, :speciesbclist_vert, :M_P, :molmass, :neutral_species,
         :n_alt_index, :polarizability, :planet, :R_P, :q, :Tn, :Tp,
-        :Tprof_for_diffusion, :use_ambipolar, :use_molec_diff, :n_horiz
+        :Tprof_for_diffusion, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :n_horiz
     ]
     check_requirements(keys(GV), required)
 
@@ -2370,7 +2369,7 @@ function update_vertical_transport_coefficients(
         :hot_HD_network, :hot_HD_rc_funcs, :Hs_dict, :ion_species, :M_P, :molmass,
         :neutral_species, :non_bdy_layers, :num_layers, :n_all_layers, :n_alt_index,
         :polarizability, :q, :R_P, :Tn, :Ti, :Te, :Tp, :Tprof_for_diffusion,
-        :transport_species, :use_ambipolar, :use_molec_diff, :zmax, :n_horiz
+        :transport_species, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :zmax, :n_horiz
     ]
     check_requirements(keys(GV), required)
 

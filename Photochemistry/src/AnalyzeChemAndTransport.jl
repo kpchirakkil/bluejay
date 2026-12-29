@@ -355,7 +355,7 @@ function diffusion_timescale(s::Symbol, T_arr::Array, atmdict; globvars...)
 
     GV = values(globvars)
     required = [:all_species, :alt, :molmass, :M_P, :n_alt_index, :n_horiz, :neutral_species, :polarizability, :planet, :q, :R_P, 
-                :speciesbclist_vert, :use_ambipolar, :use_molec_diff]
+                :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
     check_requirements(keys(GV), required)
 
     # Get diffusion coefficient array template
@@ -399,7 +399,7 @@ function final_escape(thefolder, thefile; globvars...)
                 # From CUSTOMIZATIONS.jl
                 :alt, :dz, :num_layers, :n_alt_index, :non_bdy_layers, 
                 # Simulation-unique stuff 
-                :all_species, :hHnet, :hDnet, :hH2net, :hHDnet, :hHrc, :hDrc, :hH2rc, :hHDrc, :n_horiz, :use_ambipolar, :use_molec_diff]
+                :all_species, :hHnet, :hDnet, :hH2net, :hHDnet, :hHrc, :hDrc, :hH2rc, :hHDrc, :n_horiz, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
     check_requirements(keys(GV), required)
     
     # First load the atmosphere and associated variables.
@@ -477,7 +477,7 @@ function get_vert_transport_PandL_rate(sp::Symbol, atmdict::Dict{Symbol, Vector{
     GV = values(globvars)
     required = [:all_species, :alt, :dz, :Hs_dict, :molmass,  :n_alt_index, :n_all_layers, :n_horiz,
                 :neutral_species, :num_layers, :polarizability, :q, :speciesbclist_vert, :Te, :Ti, :Tn, :Tp, 
-                :Tprof_for_Hs, :Tprof_for_diffusion, :transport_species, :use_ambipolar, :use_molec_diff]
+                :Tprof_for_Hs, :Tprof_for_diffusion, :transport_species, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
     check_requirements(keys(GV), required)
 
     if nonthermal
@@ -615,7 +615,7 @@ function get_directional_fluxes(
     GV = values(globvars)
     required = [:all_species, :alt, :dz, :Hs_dict, :molmass, :n_alt_index, :n_all_layers, :n_horiz,
                :neutral_species, :num_layers, :polarizability, :q, :speciesbclist_vert, :Te, :Ti, :Tn, :Tp, 
-               :Tprof_for_Hs, :Tprof_for_diffusion, :transport_species, :use_ambipolar, :use_molec_diff]
+               :Tprof_for_Hs, :Tprof_for_diffusion, :transport_species, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
     check_requirements(keys(GV), required)
 
     if nonthermal

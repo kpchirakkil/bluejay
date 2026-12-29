@@ -208,6 +208,8 @@ const use_nonzero_initial_profiles = true
     # false -- sets species to zero density and lets the chemistry and transport build them up.
 const use_ambipolar = true # Toggle ambipolar diffusion for ions.
 const use_molec_diff = true # Toggle molecular diffusion. If turned off, eddy diffusion remains active.
+const use_hardsphere_approx = true # Toggle the hard sphere approximation for molecular diffusion of species heavier than 3 amu.
+    # If false, all species use the binary diffusion coefficient in CO2. Only matters if use_molec_diff is true.
 
 # Number of vertical columns in the simulation. Set this to 1 for a single-column run or >1 for a multicolumn model.
 const n_horiz = 2

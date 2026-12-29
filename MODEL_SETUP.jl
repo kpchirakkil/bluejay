@@ -679,6 +679,7 @@ push!(PARAMETERS_GEN, ("MDIFF", mdiff));
 push!(PARAMETERS_GEN, ("DH", DH));
 push!(PARAMETERS_GEN, ("AMBIPOLAR_DIFFUSION_ON", use_ambipolar));
 push!(PARAMETERS_GEN, ("MOLEC_DIFFUSION_ON", use_molec_diff));
+push!(PARAMETERS_GEN, ("HARDSPHERE_APPROX_ON", use_hardsphere_approx));
 push!(PARAMETERS_GEN, ("HORIZ_TRANSPORT_ON", enable_horiz_transport));
 push!(PARAMETERS_GEN, ("HORIZ_TIMESCALE_HOURS_NEUTRAL", horiz_transport_timescale_hours_neutral));
 push!(PARAMETERS_GEN, ("HORIZ_TIMESCALE_HOURS_ION", horiz_transport_timescale_hours_ion));
