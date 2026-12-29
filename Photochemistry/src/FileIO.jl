@@ -74,6 +74,10 @@ function get_ncurrent(readfile::String; globvars...)
         globvars: keyword arguments including n_horiz and num_layers
     Output:
         n_current: dictionary of atmospheric density profiles by species 
+
+    Handles both file layouts: (layers, species), used by older single-column files, and 
+    (n_horiz, layers, species), which is what write_atmosphere produces. A file with one column is 
+    duplicated to fill n_horiz columns; otherwise the number of columns in the file must match n_horiz.
     =#
 
     GV = values(globvars)
@@ -100,33 +104,45 @@ function get_ncurrent(readfile::String; globvars...)
         target_layers = ndims(n_current_mat) == 3 ? size(n_current_mat, 2) : size(n_current_mat, 1)
     end
     
+    # Number of horizontal columns stored in the file.
+    file_n_horiz = ndims(n_current_mat) == 3 ? size(n_current_mat, 1) : 1
+
     # Determine desired number of horizontal columns from globvars if available,
-    # otherwise fall back to Main.n_horiz, or finally default to 1.
+    # otherwise fall back to Main.n_horiz, or finally the number of columns in the file.
     if :n_horiz in keys(GV)
         n_horiz = GV.n_horiz
     elseif isdefined(Main, :n_horiz)
         n_horiz = Main.n_horiz
     else
-        n_horiz = 1
+        n_horiz = file_n_horiz
+    end
+
+    if file_n_horiz != 1 && file_n_horiz != n_horiz
+        throw(ArgumentError("$(readfile) has $(file_n_horiz) horizontal columns, but n_horiz = $(n_horiz). " *
+                            "Set n_horiz = $(file_n_horiz), or use a file with a single column."))
     end
 
     # Slice or pad the profiles so that their length matches the altitude grid
-    for ispecies in eachindex(species_list)
-        profile = convert(Vector{ftype_ncur}, n_current_mat[:, ispecies])
+    function load_profile(ispecies, ihoriz)
+        raw = ndims(n_current_mat) == 3 ? n_current_mat[ihoriz, :, ispecies] : n_current_mat[:, ispecies]
+        profile = convert(Vector{ftype_ncur}, raw)
 
         if length(profile) > target_layers
             profile = profile[1:target_layers]
         elseif length(profile) < target_layers
             profile = vcat(profile, fill(last(profile), target_layers - length(profile)))
         end
+        return profile
+    end
 
-        # Duplicate the profile for each column so that updates to one column do not modify the others by aliasing the same array.
-        n_current[species_list[ispecies]] = [copy(profile) for _ in 1:n_horiz]
+    for ispecies in eachindex(species_list)
+        # Each column gets its own array, so that updates to one column do not modify the others by aliasing the same array.
+        n_current[species_list[ispecies]] = [load_profile(ispecies, file_n_horiz == 1 ? 1 : ihoriz) for ihoriz in 1:n_horiz]
     end
     if isdefined(Main, :all_species)
         zero_prof = fill(ftype_ncur(0.0), target_layers)
         for sp in setdiff(Main.all_species, keys(n_current))
-            n_current[sp] = fill(copy(zero_prof), n_horiz)
+            n_current[sp] = [copy(zero_prof) for _ in 1:n_horiz]
         end
     end
     return n_current
