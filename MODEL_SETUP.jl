@@ -640,8 +640,9 @@ end
 #                Nitty gritty additions that were included to improve model stability
 # =======================================================================================================
 # whether to include differentiation terms in Jacobian with respect to electron density 
-# or generic thirdbody M. After much testing, these were determined to not be necessary.
-const ediff = false # true 
+# or generic thirdbody M. ediff must be on when E is the sum of the ions, because E is then updated in every
+# iteration of a timestep. It applies only to the local Jacobian. mdiff was determined to not be necessary.
+const ediff = e_profile_type == "quasineutral"
 const mdiff = false # true 
 const error_checking_scheme = "new"
     # OPTIONS: "new", "old" 

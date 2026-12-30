@@ -682,6 +682,26 @@ function converge(n_current::Dict{Symbol, Vector{Array{ftype_ncur}}}, log_t_star
     return n_current, total_time
 end
 
+function total_and_electron_density(ncur; globvars...)
+    #=
+    Calculates the total and electron densities of an atmospheric state.
+
+    Input:
+        ncur: dictionary of atmospheric density profiles by species
+    Output:
+        M, E: total density and electron density, each with dimensions (n_horiz, num_layers)
+    =#
+    GV = values(globvars)
+
+    M = zeros(GV.n_horiz, GV.num_layers)
+    for ihoriz in 1:GV.n_horiz
+        M[ihoriz, :] = n_tot(ncur, ihoriz; GV.all_species)
+    end
+    E = electron_density(ncur; GV.e_profile_type, GV.non_bdy_layers, GV.ion_species, GV.n_horiz)
+
+    return M, E
+end
+
 function get_rates_and_jacobian(n, p, t; globvars...)
     #=
     major tasks:
@@ -694,7 +714,7 @@ function get_rates_and_jacobian(n, p, t; globvars...)
 
     GV = values(globvars)
     @assert all(x->x in keys(GV), [:absorber, :active_species, :active_longlived, :active_shortlived, :all_species, :alt, 
-                                   :collision_xsect, :crosssection, :dz, :H2Oi, :HDOi, :Hs_dict,
+                                   :collision_xsect, :crosssection, :dz, :e_profile_type, :H2Oi, :HDOi, :Hs_dict,
                                    :hot_H_network, :hot_H_rc_funcs, :hot_D_network, :hot_D_rc_funcs,
                                    :hot_H2_network, :hot_H2_rc_funcs, :hot_HD_network, :hot_HD_rc_funcs,
                                    :inactive_species, :ion_species,  :Jratelist,
@@ -702,7 +722,7 @@ function get_rates_and_jacobian(n, p, t; globvars...)
                                    :plot_grid, :polarizability, :q, :reaction_network, :solarflux, :speciesbclist_vert, :speciescolor, :speciesstyle,
                                    :Tn, :Ti, :Te, :Tp, :Tprof_for_diffusion, :transport_species, :upper_lower_bdy_i, :zmax, :horiz_transport_rate_neutral, :horiz_transport_rate_ion, :enable_horiz_transport])
 
-    # Unpack the parameters ---------------------------------------------------------------
+    # Unpack the parameters. M and E here belong to the start of the timestep and are replaced below. ----------------------
     D_arr, M, E = p 
 
     # Records the atmospheric state whenever the total time elapsed has progressed 10x. Does not land on perfect powers of 10.
@@ -723,6 +743,10 @@ function get_rates_and_jacobian(n, p, t; globvars...)
 
     # Update Jrates
     n_cur_all = compile_ncur_all(n, n_short, GV.n_inactive; GV.active_longlived, GV.active_shortlived, GV.inactive_species, GV.num_layers, GV.n_horiz)
+
+    # Use the total and electron densities of the state being evaluated. If E is held fixed while the Newton iteration in
+    # next_timestep changes the ions, the ions can alternate between unbalanced states at long timesteps.
+    M, E = total_and_electron_density(n_cur_all; globvars...)
 
     local solarflux_arg = GV.solarflux isa AbstractVector ? GV.solarflux : [GV.solarflux for _ in 1:GV.n_horiz]
     update_Jrates!(n_cur_all;
@@ -749,6 +773,9 @@ function get_rates_and_jacobian(n, p, t; globvars...)
 
     # Reconstruct the dictionary that holds densities
     updated_ncur_all = compile_ncur_all(n, n_short_updated, GV.n_inactive; GV.active_longlived, GV.active_shortlived, GV.inactive_species, GV.num_layers, GV.n_horiz)
+    if !isempty(GV.active_shortlived)
+        M, E = total_and_electron_density(updated_ncur_all; globvars...)
+    end
 
     # Get the updated transport coefficients, taking into account short-lived species update
     tlower, tup, tdown, tupper = update_vertical_transport_coefficients(GV.transport_species, updated_ncur_all, D_arr, M; 
@@ -970,12 +997,8 @@ function update!(n_current::Dict{Symbol, Vector{Array{ftype_ncur}}}, t, dt; abst
                                    :plot_grid, :polarizability, :q, :reaction_network, :solarflux, :speciesbclist_vert, :speciescolor, :speciesstyle,
                                    :Te, :Ti, :Tn, :Tp, :Tprof_for_diffusion, :upper_lower_bdy_i, :zmax, :horiz_transport_rate_neutral, :horiz_transport_rate_ion, :enable_horiz_transport])
 
-    # calculate total atmospheric density for each horizontal column separately
-    M = zeros(n_horiz, GV.num_layers)
-    for ihoriz in 1:n_horiz
-        M[ihoriz, :] = n_tot(n_current, ihoriz; GV.all_species)
-    end
-    E = electron_density(n_current; GV.e_profile_type, GV.non_bdy_layers, GV.ion_species, n_horiz)
+    # Total and electron densities at the start of the timestep. get_rates_and_jacobian updates them in each iteration.
+    M, E = total_and_electron_density(n_current; globvars...)
 
     # global params for simulation
     params = [GV.Dcoef_arr_template, M, E]
@@ -1448,11 +1471,12 @@ const active_longlived_infront = [Symbol(string(s)*"_infront") for s in active_l
 #===============================================================================#
 # Create symbolic expressions for the chemical jacobian at a local layer with influence from that same layer,
 # the one above, and the one below, including horizontal transport terms
+# E depends only on the ions in the same layer and column, so only chemJ_local can include the derivative with respect to E.
 const chemJ_local = chemical_jacobian(active_longlived, active_longlived; diff_wrt_e=ediff, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
-const chemJ_above = chemical_jacobian(active_longlived, active_longlived_above; diff_wrt_e=ediff, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
-const chemJ_below = chemical_jacobian(active_longlived, active_longlived_below; diff_wrt_e=ediff, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
-const chemJ_infront = chemical_jacobian(active_longlived, active_longlived_infront; diff_wrt_e=ediff, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
-const chemJ_behind = chemical_jacobian(active_longlived, active_longlived_behind; diff_wrt_e=ediff, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
+const chemJ_above = chemical_jacobian(active_longlived, active_longlived_above; diff_wrt_e=false, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
+const chemJ_below = chemical_jacobian(active_longlived, active_longlived_below; diff_wrt_e=false, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
+const chemJ_infront = chemical_jacobian(active_longlived, active_longlived_infront; diff_wrt_e=false, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
+const chemJ_behind = chemical_jacobian(active_longlived, active_longlived_behind; diff_wrt_e=false, diff_wrt_m=mdiff, ion_species, chem_species, transport_species, chemnet=reaction_network, transportnet_vert, transportnet_horiz);
 
 #                     Photochemical equilibrium setup                           #
 #===============================================================================#
