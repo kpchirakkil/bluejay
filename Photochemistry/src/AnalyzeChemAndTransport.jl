@@ -355,7 +355,7 @@ function diffusion_timescale(s::Symbol, T_arr::Array, atmdict; globvars...)
 
     GV = values(globvars)
     required = [:all_species, :alt, :molmass, :M_P, :n_alt_index, :n_horiz, :neutral_species, :polarizability, :planet, :q, :R_P, 
-                :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
+                :speciesbclist_vert, :Ti, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx]
     check_requirements(keys(GV), required)
 
     # Get diffusion coefficient array template

@@ -1810,7 +1810,7 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
     GV = values(globvars)
     required = [
         :all_species, :ion_species, :molmass, :neutral_species, :n_alt_index, :polarizability,
-        :q, :speciesbclist_vert, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :n_horiz
+        :q, :speciesbclist_vert, :Ti, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :n_horiz
     ]
     check_requirements(keys(GV), required)
 
@@ -1880,8 +1880,10 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                         continue
                     end
 
-                    # compute the ion collision frequency; equation from Liu et al. 2026 equation A6
-                    nu_ij = 1.27 .* (sqrt(reduced_mass(GV.molmass[sp], GV.molmass[j])) ./ GV.molmass[sp]) .* (atmdict[j][ihoriz] ./ (T_col) .^ (1.5)) 
+                    # compute the ion collision frequency; equation from Liu et al. 2026 equation A6.
+                    # The equation takes the reduced mass in AMU (reduced_mass returns grams) and the ion temperature 
+                    # (T_col is the plasma temperature Ti + Te for ions).
+                    nu_ij = 1.27 .* (sqrt(reduced_mass(GV.molmass[sp], GV.molmass[j]) / mH) ./ GV.molmass[sp]) .* (atmdict[j][ihoriz] ./ GV.Ti[ihoriz, :] .^ 1.5) 
                     sum_nu_ii .+= nu_ij 
                 end
 
@@ -2259,7 +2261,7 @@ function update_diffusion_and_scaleH(
     GV = values(globvars)
     required = [
         :all_species, :alt, :speciesbclist_vert, :M_P, :molmass, :neutral_species,
-        :n_alt_index, :polarizability, :planet, :R_P, :q, :Tn, :Tp,
+        :n_alt_index, :polarizability, :planet, :R_P, :q, :Tn, :Ti, :Tp,
         :Tprof_for_diffusion, :use_ambipolar, :use_molec_diff, :use_hardsphere_approx, :n_horiz
     ]
     check_requirements(keys(GV), required)
