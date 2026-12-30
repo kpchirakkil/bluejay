@@ -225,6 +225,8 @@ function chemJmat(n_active_longlived, n_active_shortlived, n_inactive, Jrates, t
     =#
 
     GV = values(globvars)
+    # GV.Tn, GV.Ti and GV.Te include the two boundary layers, while densities, Jrates, M and E cover only the interior
+    # layers. Interior layer ialt therefore has temperature index ialt+1.
     @assert all(x->x in keys(GV), [:active_longlived, :active_shortlived, :H2Oi, :HDOi, :inactive_species, :num_layers, :n_horiz, :Tn, :Ti, :Te, :upper_lower_bdy_i])
 
     n_horiz = GV.n_horiz
@@ -263,7 +265,7 @@ function chemJmat(n_active_longlived, n_active_shortlived, n_inactive, Jrates, t
                           nmat_slsp[:, ialt, ihoriz];
                           nmat_inactive[:, ialt, ihoriz];                   
                           Jrates[:, ihoriz, ialt];                         # COLUMN-SPECIFIC Jrates
-                          GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];
+                          GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];
                           M[ihoriz, ialt]; E[ihoriz, ialt];
                           tup[ihoriz, ialt, :]; tlower[ihoriz][:,ialt];     
                           tdown[ihoriz, ialt+1, :]; tlower[ihoriz][:,ialt+1];
@@ -280,7 +282,7 @@ function chemJmat(n_active_longlived, n_active_shortlived, n_inactive, Jrates, t
                           nmat_slsp[:, ialt, ihoriz];
                           nmat_inactive[:, ialt, ihoriz];
                           Jrates[:, ihoriz, ialt];                         # COLUMN-SPECIFIC Jrates
-                          GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];
+                          GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];
                           M[ihoriz, ialt]; E[ihoriz, ialt];
                           tupper[ihoriz][:,1]; tdown[ihoriz, ialt, :];
                           tupper[ihoriz][:,2]; tup[ihoriz, ialt-1, :];
@@ -297,7 +299,7 @@ function chemJmat(n_active_longlived, n_active_shortlived, n_inactive, Jrates, t
                           nmat_slsp[:, ialt, ihoriz];
                           nmat_inactive[:, ialt, ihoriz];
                           Jrates[:, ihoriz, ialt];                         # COLUMN-SPECIFIC Jrates
-                          GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];
+                          GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];
                           M[ihoriz, ialt]; E[ihoriz, ialt];
                           tup[ihoriz, ialt, :]; 
                           tdown[ihoriz, ialt, :];
@@ -358,6 +360,8 @@ function ratefn(n_active_longlived, n_active_shortlived, n_inactive, Jrates, tup
     =#
 
     GV = values(globvars)
+    # GV.Tn, GV.Ti and GV.Te include the two boundary layers, while densities, Jrates, M and E cover only the interior
+    # layers. Interior layer ialt therefore has temperature index ialt+1.
     @assert all(x->x in keys(GV), [:active_longlived, :active_shortlived, :H2Oi, :HDOi, :inactive_species, :num_layers, :n_horiz, :Tn, :Ti, :Te, :upper_lower_bdy_i])
 
     n_horiz = GV.n_horiz
@@ -394,7 +398,7 @@ function ratefn(n_active_longlived, n_active_shortlived, n_inactive, Jrates, tup
                   nmat_slsp[:, ialt, ihoriz];                      # active_shortlived;
                   nmat_inactive[:, ialt, ihoriz];                  # inactive_species;
                   Jrates[:, ihoriz, ialt];                         # Jratelist (column-specific);
-                  GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];   # :Tn; :Ti; :Te;
+                  GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];   # :Tn; :Ti; :Te;
                   M[ihoriz, ialt]; E[ihoriz, ialt];                # total density and electrons
                   tup[ihoriz, ialt, :]; tlower[ihoriz][:, ialt]; tdown[ihoriz, ialt+1, :]; tlower[ihoriz][:, ialt+1]; # local transport coefficients
                   t_forwards;
@@ -424,7 +428,7 @@ function ratefn(n_active_longlived, n_active_shortlived, n_inactive, Jrates, tup
                       nmat_slsp[:, ialt, ihoriz];
                       nmat_inactive[:, ialt, ihoriz];
                       Jrates[:, ihoriz, ialt];                     # Jratelist (column-specific);
-                      GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];
+                      GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];
                       M[ihoriz, ialt]; E[ihoriz, ialt];
                       tup[ihoriz, ialt, :];
                       tdown[ihoriz, ialt, :];
@@ -458,7 +462,7 @@ function ratefn(n_active_longlived, n_active_shortlived, n_inactive, Jrates, tup
                   nmat_slsp[:, ialt, ihoriz];
                   nmat_inactive[:, ialt, ihoriz];
                   Jrates[:, ihoriz, ialt];                           # Jratelist (column-specific);
-                  GV.Tn[ihoriz, ialt]; GV.Ti[ihoriz, ialt]; GV.Te[ihoriz, ialt];
+                  GV.Tn[ihoriz, ialt+1]; GV.Ti[ihoriz, ialt+1]; GV.Te[ihoriz, ialt+1];
                   M[ihoriz, ialt]; E[ihoriz, ialt];
                   tupper[ihoriz][:,1];
                   tdown[ihoriz, ialt, :];
@@ -886,6 +890,8 @@ function set_concentrations!(external_storage, n_active_long, n_active_short, n_
     =#
 
     GV = values(globvars)
+    # GV.Tn, GV.Ti and GV.Te include the two boundary layers, while densities, Jrates, M and E cover only the interior
+    # layers. Interior layer ialt therefore has temperature index ialt+1.
     @assert all(x->x in keys(GV), [:active_longlived, :active_shortlived, :inactive_species, :Tn, :Ti, :Te, :num_layers])
 
     # rows = species, columns = altitudes, third dim = horizontal columns.
@@ -904,7 +910,7 @@ function set_concentrations!(external_storage, n_active_long, n_active_short, n_
                   nmat_longlived[:,1,ihoriz];
                   nmat_inactive[:,1,ihoriz];
                   Jrates[:,ihoriz,1];
-                  GV.Tn[ihoriz,1]; GV.Ti[ihoriz,1]; GV.Te[ihoriz,1];
+                  GV.Tn[ihoriz,2]; GV.Ti[ihoriz,2]; GV.Te[ihoriz,2];
                   M[ihoriz, 1]; E[ihoriz, 1]]
 
         argvec = convert(Array{ftype_chem}, argvec)
@@ -916,7 +922,7 @@ function set_concentrations!(external_storage, n_active_long, n_active_short, n_
                       nmat_longlived[:,ialt,ihoriz];
                       nmat_inactive[:,ialt,ihoriz];
                       Jrates[:,ihoriz,ialt];
-                      GV.Tn[ihoriz,ialt]; GV.Ti[ihoriz,ialt]; GV.Te[ihoriz,ialt];
+                      GV.Tn[ihoriz,ialt+1]; GV.Ti[ihoriz,ialt+1]; GV.Te[ihoriz,ialt+1];
                       M[ihoriz, ialt]; E[ihoriz, ialt]]
 
             argvec = convert(Array{ftype_chem}, argvec)
@@ -928,7 +934,7 @@ function set_concentrations!(external_storage, n_active_long, n_active_short, n_
                   nmat_longlived[:,end,ihoriz];
                   nmat_inactive[:,end,ihoriz];
                   Jrates[:,ihoriz,end];
-                  GV.Tn[ihoriz,end]; GV.Ti[ihoriz,end]; GV.Te[ihoriz,end];
+                  GV.Tn[ihoriz,end-1]; GV.Ti[ihoriz,end-1]; GV.Te[ihoriz,end-1];
                   M[ihoriz, end]; E[ihoriz, end]]
 
         argvec = convert(Array{ftype_chem}, argvec)
