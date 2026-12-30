@@ -861,27 +861,16 @@ function next_timestep(nstart, params, t, dt; reltol=1e-2, abstol=1e-12, verbose
         nthis = nthis - updatemat \ fval 
         nthis[nthis .< 0.] .= 0.
 
-        # ABSOLUTE ERROR COMPARISON TO TOLERANCE:
-        # The first two criteria are: If the new density or old density 
-        # are < absolute tolerance, we consider the update good because the dn/dt must, by definition,
-        # have been smaller than the abstol. The third criterion: If the densities are larger (i.e. for
-        # a major species) but the dn/dt is less than absolute tolerance. 
-        # Why not just check if updatemat \ fval < abstol? because some values caught may be larger than it
-        # because updatemat \ fval can yield dn/dt if the new density is super negative. Negative density is
-        # non physical, so we have to check nthis-nold AFTER we force neg densities to zero on line above.
-        check_n_abserr = (nthis .<= abstol) .|| (nold .<= abstol) .|| (abs.(nthis - nold) .<= abstol)
-
-        # RELATIVE ERROR COMPARISON TO TOLERANCE:
-        # If the relative error is less than the tolerance, we consider it good. Easy compared to absolute.
-        n_relerr = abs.(nthis-nold)./nold
+        # CONVERGENCE CHECK:
+        # Accept the timestep only if the last iteration changed every density by no more than abstol + reltol*density.
+        # This compares nthis and nold AFTER negative densities are set to zero on the line above, since negative density
+        # is non physical. A large density that was just set to zero counts as a large change, so it needs another iteration.
+        n_err = abs.(nthis .- nold)
+        n_tol = abstol .+ reltol .* nthis
         if verbose==true
-            println("max(n_relerr) = $(max(n_relerr[.!check_n_abserr]...))")
+            println("max(change/tolerance) = $(maximum(n_err ./ n_tol))")
         end
-        
-        check_n_relerr = n_relerr .< reltol
-
-        # Final convergence check
-        converged = (all(check_n_relerr .|| check_n_abserr))
+        converged = all(n_err .<= n_tol)
 
         if verbose == true
             norm_dndt_val = norm(dndt)
