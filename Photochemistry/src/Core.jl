@@ -1865,7 +1865,9 @@ function Dcoef!(D_arr, T_arr, sp::Symbol, atmdict::Dict{Symbol, Vector{Array{fty
                         end
                     end
 
-                    sum_nu_in .+= 2π .* sqrt.(
+                    # Momentum transfer collision frequency from Liu et al. 2026 equation A6. The mass factor matters 
+                    # most for heavy ions in light gas, such as O2+ in H.
+                    sum_nu_in .+= 2.21π .* (GV.molmass[n] / (GV.molmass[sp] + GV.molmass[n])) .* sqrt.(
                         (GV.polarizability[n] .* (GV.q^2)) ./
                         reduced_mass(GV.molmass[sp], GV.molmass[n])
                     ) .* species_density
